@@ -3,8 +3,16 @@ import { Env, DarajaAuthResponse, DarajaSTKPushResponse, DarajaSTKQueryResponse,
 // In-memory token cache to avoid spamming Safaricom OAuth and getting 429 Rate Limited
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
+/**
+ * Clean environment variables from accidental surrounding quotes or whitespace
+ */
+function cleanEnv(val?: string): string {
+  if (!val) return '';
+  return val.trim().replace(/^["']|["']$/g, '').trim();
+}
+
 export function getBaseUrl(env: Env): string {
-  const isProd = env.MPESA_ENVIRONMENT === 'production';
+  const isProd = cleanEnv(env.MPESA_ENVIRONMENT) === 'production';
   return isProd ? 'https://api.safaricom.co.ke' : 'https://sandbox.safaricom.co.ke';
 }
 
@@ -62,8 +70,8 @@ export async function getDarajaToken(env: Env): Promise<string> {
     return cachedToken.token;
   }
 
-  const consumerKey = env.MPESA_CONSUMER_KEY?.trim();
-  const consumerSecret = env.MPESA_CONSUMER_SECRET?.trim();
+  const consumerKey = cleanEnv(env.MPESA_CONSUMER_KEY);
+  const consumerSecret = cleanEnv(env.MPESA_CONSUMER_SECRET);
 
   if (!consumerKey || !consumerSecret) {
     throw new Error('M-Pesa Consumer Key or Consumer Secret is not configured in backend environment.');
@@ -96,6 +104,31 @@ export async function getDarajaToken(env: Env): Promise<string> {
 }
 
 /**
+ * Format and validate the Safaricom Callback URL
+ */
+export function resolveCallbackUrl(env: Env, requestCallback?: string, workerOrigin?: string): string {
+  let url = cleanEnv(requestCallback) || cleanEnv(env.MPESA_CALLBACK_URL);
+
+  if (!url && workerOrigin) {
+    url = `${workerOrigin}/api/mpesa/callback`;
+  }
+
+  // If the user specified just the base domain (e.g. https://xxx.trycloudflare.com), append the route
+  if (url && !url.includes('/api/mpesa/callback')) {
+    url = url.replace(/\/+$/, '') + '/api/mpesa/callback';
+  }
+
+  // Safaricom strictly requires an HTTPS public URL. It rejects http:// and localhost.
+  if (!url.startsWith('https://')) {
+    throw new Error(
+      `Invalid CallBackURL "${url}". Safaricom requires a public HTTPS URL (e.g., https://your-tunnel.trycloudflare.com/api/mpesa/callback). Localhost or HTTP URLs are rejected by Daraja.`
+    );
+  }
+
+  return url;
+}
+
+/**
  * Trigger STK Push (Lipa Na M-Pesa Online / M-Pesa Express)
  */
 export async function initiateSTKPush(
@@ -107,8 +140,8 @@ export async function initiateSTKPush(
   const baseUrl = getBaseUrl(env);
   const stkUrl = `${baseUrl}/mpesa/stkpush/v1/processrequest`;
 
-  const shortcode = env.MPESA_SHORTCODE || '174379';
-  const passkey = env.MPESA_PASSKEY || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
+  const shortcode = cleanEnv(env.MPESA_SHORTCODE) || '174379';
+  const passkey = cleanEnv(env.MPESA_PASSKEY) || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
   const timestamp = getTimestamp();
   const password = generatePassword(shortcode, passkey, timestamp);
 
@@ -119,11 +152,8 @@ export async function initiateSTKPush(
     throw new Error('Amount must be at least 1 KES.');
   }
 
-  // Determine callback URL (can be configured in env, passed in request, or inferred)
-  const callbackUrl =
-    request.callbackUrl ||
-    env.MPESA_CALLBACK_URL ||
-    `${workerOrigin}/api/mpesa/callback`;
+  // Resolve and validate CallBackURL
+  const callbackUrl = resolveCallbackUrl(env, request.callbackUrl, workerOrigin);
 
   const payload = {
     BusinessShortCode: shortcode,
@@ -169,8 +199,8 @@ export async function querySTKPush(env: Env, checkoutRequestId: string): Promise
   const baseUrl = getBaseUrl(env);
   const queryUrl = `${baseUrl}/mpesa/stkpushquery/v1/query`;
 
-  const shortcode = env.MPESA_SHORTCODE || '174379';
-  const passkey = env.MPESA_PASSKEY || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
+  const shortcode = cleanEnv(env.MPESA_SHORTCODE) || '174379';
+  const passkey = cleanEnv(env.MPESA_PASSKEY) || 'bfb279f9aa9bdbcf158e97dd71a467cd2e0c893059b10f78e6b72ada1ed2c919';
   const timestamp = getTimestamp();
   const password = generatePassword(shortcode, passkey, timestamp);
 
@@ -193,4 +223,3 @@ export async function querySTKPush(env: Env, checkoutRequestId: string): Promise
   const responseData = (await res.json()) as DarajaSTKQueryResponse;
   return responseData;
 }
-
