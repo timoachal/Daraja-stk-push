@@ -2,13 +2,12 @@ import { useState, useEffect, useCallback } from 'react';
 import { Navbar } from './components/Navbar';
 import { PaymentForm } from './components/PaymentForm';
 import { Dashboard } from './components/Dashboard';
-import { DarajaGuide } from './components/DarajaGuide';
 import { STKPushModal } from './components/STKPushModal';
 import { TransactionModal } from './components/TransactionModal';
 import type { Transaction, ConfigStatus } from './types';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<'payment' | 'dashboard' | 'guide'>('payment');
+  const [activeTab, setActiveTab] = useState<'payment' | 'dashboard'>('payment');
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [config, setConfig] = useState<ConfigStatus | null>(null);
   const [loading, setLoading] = useState(false);
@@ -145,8 +144,6 @@ export function App() {
             onMakePaymentClick={() => setActiveTab('payment')}
           />
         )}
-
-        {activeTab === 'guide' && <DarajaGuide config={config} />}
       </main>
 
       {/* STK Push Live Status & Phone Simulator Modal */}
@@ -186,13 +183,6 @@ export function App() {
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <p>© 2026 Lipa Na M-Pesa Online Integration • Powered by Cloudflare Workers & Hono</p>
           <div className="flex items-center gap-4">
-            <button
-              onClick={() => setActiveTab('guide')}
-              className="hover:text-emerald-400 transition-colors cursor-pointer"
-            >
-              Developer Documentation
-            </button>
-            <span>•</span>
             <a
               href="https://developer.safaricom.co.ke/"
               target="_blank"

@@ -1,10 +1,10 @@
 import React from 'react';
-import { CreditCard, LayoutDashboard, BookOpen, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
+import { CreditCard, LayoutDashboard, AlertCircle, CheckCircle2, ShieldAlert } from 'lucide-react';
 import type { ConfigStatus } from '../types';
 
 interface NavbarProps {
-  activeTab: 'payment' | 'dashboard' | 'guide';
-  setActiveTab: (tab: 'payment' | 'dashboard' | 'guide') => void;
+  activeTab: 'payment' | 'dashboard';
+  setActiveTab: (tab: 'payment' | 'dashboard') => void;
   config: ConfigStatus | null;
 }
 
@@ -33,7 +33,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, config 
           <nav className="flex items-center gap-1 sm:gap-2">
             <button
               onClick={() => setActiveTab('payment')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                 activeTab === 'payment'
                   ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -45,7 +45,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, config 
 
             <button
               onClick={() => setActiveTab('dashboard')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer ${
                 activeTab === 'dashboard'
                   ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
                   : 'text-slate-300 hover:text-white hover:bg-slate-800'
@@ -53,18 +53,6 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, config 
             >
               <LayoutDashboard className="w-4 h-4" />
               <span>Transactions</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('guide')}
-              className={`flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                activeTab === 'guide'
-                  ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30'
-                  : 'text-slate-300 hover:text-white hover:bg-slate-800'
-              }`}
-            >
-              <BookOpen className="w-4 h-4" />
-              <span>Setup Guide</span>
             </button>
           </nav>
 
@@ -80,14 +68,13 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, config 
                   <span>Daraja {config.environment.toUpperCase()}</span>
                 </div>
               ) : (
-                <button
-                  onClick={() => setActiveTab('guide')}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
+                <div
+                  className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30"
                   title="Daraja Consumer Key & Secret missing in .dev.vars"
                 >
                   <ShieldAlert className="w-3.5 h-3.5 text-amber-400" />
-                  <span>Setup API Keys</span>
-                </button>
+                  <span>Sandbox Mode</span>
+                </div>
               )
             ) : (
               <div className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-slate-800 text-slate-400 border border-slate-700">
