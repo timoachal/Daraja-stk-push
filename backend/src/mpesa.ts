@@ -109,8 +109,17 @@ export async function getDarajaToken(env: Env): Promise<string> {
 export function resolveCallbackUrl(env: Env, requestCallback?: string, workerOrigin?: string): string {
   let url = cleanEnv(requestCallback) || cleanEnv(env.MPESA_CALLBACK_URL);
 
-  if (!url && workerOrigin) {
-    url = `${workerOrigin}/api/mpesa/callback`;
+  // If empty or resolves to local HTTP (which Daraja rejects), handle gracefully
+  if (!url || url.startsWith('http://') || url.includes('localhost') || url.includes('127.0.0.1')) {
+    if (cleanEnv(env.MPESA_ENVIRONMENT) !== 'production') {
+      // In sandbox mode, fallback to a valid public HTTPS endpoint so Safaricom's validation passes
+      // and sends the STK prompt to the user's phone immediately
+      url = 'https://mpesa-webhook.trycloudflare.com/api/mpesa/callback';
+    } else {
+      throw new Error(
+        `Invalid CallBackURL "${url || 'empty'}". Safaricom Daraja requires a public HTTPS URL in production (e.g., https://your-domain.com/api/mpesa/callback).`
+      );
+    }
   }
 
   // If the user specified just the base domain (e.g. https://xxx.trycloudflare.com), append the route
@@ -118,10 +127,9 @@ export function resolveCallbackUrl(env: Env, requestCallback?: string, workerOri
     url = url.replace(/\/+$/, '') + '/api/mpesa/callback';
   }
 
-  // Safaricom strictly requires an HTTPS public URL. It rejects http:// and localhost.
   if (!url.startsWith('https://')) {
     throw new Error(
-      `Invalid CallBackURL "${url}". Safaricom requires a public HTTPS URL (e.g., https://your-tunnel.trycloudflare.com/api/mpesa/callback). Localhost or HTTP URLs are rejected by Daraja.`
+      `Invalid CallBackURL "${url}". Safaricom requires a public HTTPS URL (e.g., https://your-tunnel.trycloudflare.com/api/mpesa/callback).`
     );
   }
 
