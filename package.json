@@ -1,0 +1,14 @@
+{
+  "name": "mpesa-daraja-stk-app",
+  "version": "1.0.0",
+  "description": "Safaricom M-Pesa Daraja STK Push Integration with React & Cloudflare Hono",
+  "scripts": {
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:frontend": "cd frontend && npm run build"
+  },
+  "keywords": ["mpesa", "daraja", "safaricom", "stk-push", "cloudflare-workers", "hono", "react"],
+  "author": "",
+  "license": "ISC"
+}
+
