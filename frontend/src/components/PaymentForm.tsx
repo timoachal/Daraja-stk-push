@@ -18,12 +18,14 @@ interface PaymentFormProps {
   config: ConfigStatus | null;
   onPaymentSuccess: (tx: Transaction) => void;
   openModalForTransaction: (tx: Transaction) => void;
+  onViewDashboard: () => void;
 }
 
 export const PaymentForm: React.FC<PaymentFormProps> = ({
   config,
   onPaymentSuccess,
   openModalForTransaction,
+  onViewDashboard,
 }) => {
   const [paymentMode, setPaymentMode] = useState<'stk' | 'c2b'>('stk');
   const [phone, setPhone] = useState('0712345678');
@@ -459,19 +461,36 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 
             {/* Success state if C2B payment detected */}
             {c2bSuccessTx && (
-              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-center animate-fade-in space-y-2">
+              <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-center animate-fade-in space-y-3">
                 <CheckCircle2 className="w-8 h-8 text-emerald-400 mx-auto" />
-                <h4 className="text-sm font-bold text-white">M-Pesa Payment Received!</h4>
-                <p className="text-xs text-emerald-300 font-mono">
-                  Receipt: <strong>{c2bSuccessTx.mpesaReceiptNumber}</strong> • KES {c2bSuccessTx.amount.toLocaleString()}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => openModalForTransaction(c2bSuccessTx)}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition-all"
-                >
-                  View Details
-                </button>
+                <div>
+                  <h4 className="text-sm font-bold text-white">M-Pesa Payment Received!</h4>
+                  <p className="text-xs text-emerald-300 font-mono mt-0.5">
+                    Receipt: <strong>{c2bSuccessTx.mpesaReceiptNumber}</strong> • KES {c2bSuccessTx.amount.toLocaleString()}
+                  </p>
+                  {c2bSuccessTx.customerName && (
+                    <p className="text-xs text-slate-300 mt-0.5">
+                      Payer: <strong className="text-white">{c2bSuccessTx.customerName}</strong>
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-2 justify-center">
+                  <button
+                    type="button"
+                    onClick={onViewDashboard}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/30 flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <span>View in Transactions Dashboard</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openModalForTransaction(c2bSuccessTx)}
+                    className="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium transition-all border border-slate-700 cursor-pointer"
+                  >
+                    Full Receipt
+                  </button>
+                </div>
               </div>
             )}
 

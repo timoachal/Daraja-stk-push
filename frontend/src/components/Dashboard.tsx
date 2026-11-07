@@ -12,7 +12,6 @@ import {
   Sparkles,
   CreditCard,
   DollarSign,
-  TrendingUp,
   Smartphone,
   Zap,
 } from 'lucide-react';
@@ -45,10 +44,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
       const matchesStatus = statusFilter === 'ALL' || tx.status === statusFilter;
+      const isC2B = tx.paymentMethod === 'C2B_PAYBILL';
+      const isSTK = tx.paymentMethod === 'STK_PUSH' || !tx.paymentMethod;
+
       const matchesMethod =
         methodFilter === 'ALL' ||
-        (methodFilter === 'STK_PUSH' && (tx.paymentMethod === 'STK_PUSH' || !tx.paymentMethod)) ||
-        (methodFilter === 'C2B_PAYBILL' && tx.paymentMethod === 'C2B_PAYBILL');
+        (methodFilter === 'STK_PUSH' && isSTK) ||
+        (methodFilter === 'C2B_PAYBILL' && isC2B);
 
       const term = searchTerm.toLowerCase();
       const matchesSearch =
@@ -62,7 +64,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
     });
   }, [transactions, statusFilter, methodFilter, searchTerm]);
 
-  // Metrics
+  // Metrics calculation
   const metrics = useMemo(() => {
     const totalCount = transactions.length;
     const completed = transactions.filter((t) => t.status === 'SUCCESS');
@@ -70,7 +72,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
     const cancelled = transactions.filter((t) => t.status === 'CANCELLED');
     const failed = transactions.filter((t) => t.status === 'FAILED' || t.status === 'TIMEOUT');
 
+    // Method breakdown
+    const c2bTransactions = transactions.filter((t) => t.paymentMethod === 'C2B_PAYBILL');
+    const stkTransactions = transactions.filter((t) => t.paymentMethod === 'STK_PUSH' || !t.paymentMethod);
+
     const totalVolume = completed.reduce((sum, t) => sum + t.amount, 0);
+    const c2bVolume = c2bTransactions
+      .filter((t) => t.status === 'SUCCESS')
+      .reduce((sum, t) => sum + t.amount, 0);
+    const stkVolume = stkTransactions
+      .filter((t) => t.status === 'SUCCESS')
+      .reduce((sum, t) => sum + t.amount, 0);
+
     const successRate = totalCount > 0 ? Math.round((completed.length / totalCount) * 100) : 0;
 
     return {
@@ -80,6 +93,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       cancelledCount: cancelled.length,
       failedCount: failed.length,
       totalVolume,
+      c2bCount: c2bTransactions.length,
+      c2bVolume,
+      stkCount: stkTransactions.length,
+      stkVolume,
       successRate,
     };
   }, [transactions]);
@@ -136,26 +153,28 @@ export const Dashboard: React.FC<DashboardProps> = ({
   const renderMethodBadge = (method?: 'STK_PUSH' | 'C2B_PAYBILL') => {
     if (method === 'C2B_PAYBILL') {
       return (
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-300 border border-purple-500/20">
-          <Smartphone className="w-2.5 h-2.5" /> SIM Toolkit
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wide bg-purple-500/15 text-purple-300 border border-purple-500/30">
+          <Smartphone className="w-3.5 h-3.5 text-purple-400" />
+          <span>SIM Toolkit (Paybill)</span>
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-300 border border-blue-500/20">
-        <Zap className="w-2.5 h-2.5" /> STK Push
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold uppercase tracking-wide bg-blue-500/15 text-blue-300 border border-blue-500/30">
+        <Zap className="w-3.5 h-3.5 text-blue-400" />
+        <span>STK Push (Express)</span>
       </span>
     );
   };
 
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
-      {/* Title & Top Action */}
+      {/* Title & Top Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Transactions Dashboard</h1>
           <p className="text-sm text-slate-400">
-            Real-time tracking of STK Push prompts and manual SIM Toolkit Paybill payments
+            Real-time feed showing both <strong>STK Push prompts</strong> and <strong>Manual SIM Toolkit (Paybill)</strong> payments
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -190,51 +209,55 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <div className="text-2xl font-black text-white font-mono">
             KES {metrics.totalVolume.toLocaleString()}
           </div>
-          <p className="text-xs text-slate-400 mt-1">Confirmed payments</p>
+          <p className="text-xs text-slate-400 mt-1">Confirmed payments across all channels</p>
         </div>
 
-        {/* Total Count */}
+        {/* SIM Toolkit (Paybill) Volume & Count */}
+        <div className="bg-slate-900 border border-purple-500/20 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold uppercase text-purple-300">SIM Toolkit (Paybill)</span>
+            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
+              <Smartphone className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-black text-white font-mono">
+            KES {metrics.c2bVolume.toLocaleString()}
+          </div>
+          <p className="text-xs text-purple-300/80 mt-1">
+            <strong>{metrics.c2bCount}</strong> manual Paybill transactions
+          </p>
+        </div>
+
+        {/* STK Push Volume & Count */}
+        <div className="bg-slate-900 border border-blue-500/20 rounded-2xl p-5 shadow-lg relative overflow-hidden">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-xs font-semibold uppercase text-blue-300">STK Push (Express)</span>
+            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
+              <Zap className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="text-2xl font-black text-white font-mono">
+            KES {metrics.stkVolume.toLocaleString()}
+          </div>
+          <p className="text-xs text-blue-300/80 mt-1">
+            <strong>{metrics.stkCount}</strong> automated phone prompts
+          </p>
+        </div>
+
+        {/* Overall Completion Rate */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
           <div className="flex items-center justify-between mb-2">
             <span className="text-xs font-semibold uppercase text-slate-400">Total Transactions</span>
-            <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
             </div>
           </div>
           <div className="text-2xl font-black text-white font-mono">{metrics.totalCount}</div>
           <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
             <span className="text-emerald-400 font-semibold">{metrics.completedCount} successful</span>
             <span>•</span>
-            <span className="text-amber-400 font-semibold">{metrics.pendingCount} pending</span>
+            <span className="text-slate-400">{metrics.successRate}% rate</span>
           </div>
-        </div>
-
-        {/* Success Rate */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase text-slate-400">Success Rate</span>
-            <div className="w-8 h-8 rounded-lg bg-purple-500/10 text-purple-400 flex items-center justify-center">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-white font-mono">{metrics.successRate}%</div>
-          <p className="text-xs text-slate-400 mt-1">Customer completion rate</p>
-        </div>
-
-        {/* Cancelled / Failed */}
-        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-lg">
-          <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase text-slate-400">Cancelled / Declined</span>
-            <div className="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center">
-              <XCircle className="w-4 h-4" />
-            </div>
-          </div>
-          <div className="text-2xl font-black text-white font-mono">
-            {metrics.cancelledCount + metrics.failedCount}
-          </div>
-          <p className="text-xs text-slate-400 mt-1">
-            {metrics.cancelledCount} user-cancelled, {metrics.failedCount} failed
-          </p>
         </div>
       </div>
 
@@ -247,28 +270,47 @@ export const Dashboard: React.FC<DashboardProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by Phone (2547...), Name, Receipt No, Ref..."
+            placeholder="Search by Phone (2547...), Payer Name, Receipt No, Account Ref..."
             className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-all"
           />
         </div>
 
-        {/* Method & Status Filters */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
-          {/* Method Filter */}
+        {/* Channel and Status Filters */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Payment Method / Channel Filter */}
           <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-            {['ALL', 'STK_PUSH', 'C2B_PAYBILL'].map((m) => (
-              <button
-                key={m}
-                onClick={() => setMethodFilter(m)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-                  methodFilter === m
-                    ? 'bg-slate-800 text-white shadow'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                {m === 'ALL' ? 'All Channels' : m === 'STK_PUSH' ? 'STK Push' : 'SIM Toolkit'}
-              </button>
-            ))}
+            <button
+              onClick={() => setMethodFilter('ALL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                methodFilter === 'ALL'
+                  ? 'bg-slate-800 text-white shadow'
+                  : 'text-slate-400 hover:text-white'
+              }`}
+            >
+              All Channels ({metrics.totalCount})
+            </button>
+            <button
+              onClick={() => setMethodFilter('C2B_PAYBILL')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                methodFilter === 'C2B_PAYBILL'
+                  ? 'bg-purple-600 text-white shadow'
+                  : 'text-purple-400 hover:text-purple-300'
+              }`}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              <span>SIM Toolkit ({metrics.c2bCount})</span>
+            </button>
+            <button
+              onClick={() => setMethodFilter('STK_PUSH')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                methodFilter === 'STK_PUSH'
+                  ? 'bg-blue-600 text-white shadow'
+                  : 'text-blue-400 hover:text-blue-300'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5" />
+              <span>STK Push ({metrics.stkCount})</span>
+            </button>
           </div>
 
           {/* Status Filter */}
@@ -280,13 +322,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
                   statusFilter === st
                     ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
                     : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
                 }`}
               >
-                {st === 'ALL' ? 'All Status' : st === 'SUCCESS' ? 'Completed' : st.charAt(0) + st.slice(1).toLowerCase()}
+                {st === 'ALL' ? 'All' : st === 'SUCCESS' ? 'Completed' : st.charAt(0) + st.slice(1).toLowerCase()}
               </button>
             ))}
           </div>
@@ -300,12 +342,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <thead className="bg-slate-950 text-xs font-semibold uppercase text-slate-400 tracking-wider border-b border-slate-800">
               <tr>
                 <th className="px-6 py-4">Receipt / Status</th>
-                <th className="px-6 py-4">Channel</th>
-                <th className="px-6 py-4">Phone / Payer</th>
+                <th className="px-6 py-4">Payment Channel</th>
+                <th className="px-6 py-4">Payer / Phone</th>
                 <th className="px-6 py-4">Amount</th>
                 <th className="px-6 py-4">Account Ref</th>
-                <th className="px-6 py-4">Timestamp</th>
-                <th className="px-6 py-4 text-right">Actions</th>
+                <th className="px-6 py-4">Date & Time</th>
+                <th className="px-6 py-4 text-right">Details</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/80">
@@ -317,7 +359,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       <p className="text-base font-semibold text-slate-300">No Transactions Found</p>
                       <p className="text-xs text-slate-400 max-w-sm mt-1 mb-4">
                         {searchTerm || statusFilter !== 'ALL' || methodFilter !== 'ALL'
-                          ? 'Try adjusting your search query or filters.'
+                          ? 'Try adjusting your search query or channel filter.'
                           : 'Trigger an STK Push or SIM Toolkit Paybill payment to see transactions.'}
                       </p>
                       <button
@@ -346,29 +388,33 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </div>
                     </td>
 
-                    {/* Channel */}
+                    {/* Payment Channel Badge */}
                     <td className="px-6 py-4 whitespace-nowrap">
                       {renderMethodBadge(tx.paymentMethod)}
                     </td>
 
-                    {/* Phone & Customer Name */}
+                    {/* Payer Name & Phone */}
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="font-mono text-xs text-slate-200">{tx.phone}</div>
-                      {tx.customerName && (
-                        <div className="text-[11px] text-emerald-400 font-semibold">{tx.customerName}</div>
+                      {tx.customerName ? (
+                        <>
+                          <div className="text-xs font-bold text-white">{tx.customerName}</div>
+                          <div className="font-mono text-[11px] text-slate-400">{tx.phone}</div>
+                        </>
+                      ) : (
+                        <div className="font-mono text-xs text-slate-200">{tx.phone}</div>
                       )}
                     </td>
 
                     {/* Amount */}
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="font-mono font-bold text-white text-base">
+                      <span className="font-mono font-bold text-emerald-400 text-base">
                         KES {tx.amount.toLocaleString()}
                       </span>
                     </td>
 
                     {/* Account Ref */}
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-slate-200 font-medium text-xs truncate max-w-[140px]">
+                      <div className="text-slate-200 font-semibold text-xs truncate max-w-[140px]">
                         {tx.accountReference}
                       </div>
                       <div className="text-slate-500 text-[11px] truncate max-w-[140px]">
@@ -391,7 +437,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                     {/* Actions */}
                     <td className="px-6 py-4 whitespace-nowrap text-right">
                       <div className="flex items-center justify-end gap-2">
-                        {/* If pending, show Query or Simulate */}
+                        {/* If pending STK push, show Query or Simulate */}
                         {tx.status === 'PENDING' && (
                           <>
                             <button
@@ -424,7 +470,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             onSelectTransaction(tx);
                           }}
                           className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
-                          title="View Details"
+                          title="View Full Transaction Details"
                         >
                           <Eye className="w-4 h-4" />
                         </button>

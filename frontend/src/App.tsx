@@ -61,6 +61,13 @@ export function App() {
     return () => clearInterval(interval);
   }, [fetchConfig, fetchTransactions]);
 
+  // When switching to the dashboard, always do a fresh fetch
+  useEffect(() => {
+    if (activeTab === 'dashboard') {
+      fetchTransactions();
+    }
+  }, [activeTab, fetchTransactions]);
+
   // Handle live status query directly with Safaricom Daraja API
   const handleQueryStatus = async (checkoutRequestId: string): Promise<void> => {
     try {
@@ -107,9 +114,15 @@ export function App() {
   };
 
   const handlePaymentInitiated = (newTx: Transaction) => {
-    setTransactions((prev) => [newTx, ...prev]);
-    setStkTx(newTx);
-    setIsStkModalOpen(true);
+    setTransactions((prev) => [newTx, ...prev.filter((t) => t.id !== newTx.id)]);
+    if (newTx.paymentMethod === 'C2B_PAYBILL') {
+      // SIM Toolkit payments are already confirmed & completed
+      setSelectedTx(newTx);
+    } else {
+      // STK Push prompts require PIN polling
+      setStkTx(newTx);
+      setIsStkModalOpen(true);
+    }
   };
 
   const handleOpenTransactionDetails = (tx: Transaction) => {
@@ -127,9 +140,15 @@ export function App() {
             config={config}
             onPaymentSuccess={handlePaymentInitiated}
             openModalForTransaction={(tx) => {
-              setStkTx(tx);
-              setIsStkModalOpen(true);
+              if (tx.paymentMethod === 'C2B_PAYBILL') {
+                setSelectedTx(tx);
+                setIsDetailsModalOpen(true);
+              } else {
+                setStkTx(tx);
+                setIsStkModalOpen(true);
+              }
             }}
+            onViewDashboard={() => setActiveTab('dashboard')}
           />
         )}
 
