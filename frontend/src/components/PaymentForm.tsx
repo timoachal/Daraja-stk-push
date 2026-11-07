@@ -34,6 +34,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
   const [desc, setDesc] = useState('Payment for Goods');
   const [loading, setLoading] = useState(false);
   const [simulatingC2B, setSimulatingC2B] = useState(false);
+  const [testingTunnel, setTestingTunnel] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [c2bSuccessTx, setC2bSuccessTx] = useState<Transaction | null>(null);
@@ -167,6 +168,44 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
       setErrorMessage(err.message || 'Failed to simulate manual Paybill payment');
     } finally {
       setSimulatingC2B(false);
+    }
+  };
+
+  const handleDarajaSandboxTunnelTest = async () => {
+    setTestingTunnel(true);
+    setErrorMessage(null);
+    try {
+      // 1. Register tunnel with Safaricom C2B
+      const regRes = await fetch('/api/mpesa/c2b/register', { method: 'POST' });
+      const regData = await regRes.json();
+      if (!regRes.ok || !regData.success) {
+        throw new Error(regData.error || 'Failed to register C2B URLs with Safaricom');
+      }
+
+      // 2. Trigger Safaricom Sandbox to post a real payment through our Cloudflare Tunnel
+      const simRes = await fetch('/api/mpesa/c2b/simulate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          amount: parseFloat(amount || '100'),
+          phone: phone || '0708374149',
+          accountReference: accountRef || 'INV-101',
+        }),
+      });
+
+      const simData = await simRes.json();
+      if (!simRes.ok || !simData.success) {
+        throw new Error(simData.error || 'Failed to trigger Daraja Sandbox C2B simulation');
+      }
+
+      // Allow 1.5 seconds for Safaricom to hit the tunnel callback, then redirect to Dashboard
+      setTimeout(() => {
+        onViewDashboard();
+      }, 1500);
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Error communicating with Daraja C2B through tunnel');
+    } finally {
+      setTestingTunnel(false);
     }
   };
 
@@ -544,7 +583,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
               <div className="flex flex-col sm:flex-row gap-2">
                 <button
                   type="button"
-                  disabled={simulatingC2B}
+                  disabled={simulatingC2B || testingTunnel}
                   onClick={() => handleSimulateC2BPayment(true)}
                   className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                 >
@@ -562,11 +601,22 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
                 </button>
                 <button
                   type="button"
-                  disabled={simulatingC2B}
-                  onClick={() => handleSimulateC2BPayment(false)}
-                  className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  disabled={simulatingC2B || testingTunnel}
+                  onClick={handleDarajaSandboxTunnelTest}
+                  className="py-2.5 px-3 bg-purple-600/20 hover:bg-purple-600/30 text-purple-300 border border-purple-500/40 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  title="Sends request to Safaricom Sandbox which posts back through your Cloudflare Tunnel"
                 >
-                  <span>Simulate Here</span>
+                  {testingTunnel ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                      <span>Sending to Daraja Tunnel...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Radio className="w-3.5 h-3.5 text-purple-400" />
+                      <span>Test via Cloudflare Tunnel</span>
+                    </>
+                  )}
                 </button>
               </div>
             </div>
