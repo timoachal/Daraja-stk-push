@@ -4,14 +4,16 @@ export interface Env {
   MPESA_CONSUMER_SECRET?: string;
   MPESA_PASSKEY?: string;
   MPESA_SHORTCODE?: string;
+  MPESA_C2B_SHORTCODE?: string;
   MPESA_CALLBACK_URL?: string;
   MPESA_KV?: KVNamespace;
 }
 
 export type TransactionStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'TIMEOUT';
+export type PaymentMethod = 'STK_PUSH' | 'C2B_PAYBILL';
 
 export interface Transaction {
-  id: string; // CheckoutRequestID
+  id: string; // CheckoutRequestID or TransID
   merchantRequestId: string;
   checkoutRequestId: string;
   amount: number;
@@ -19,6 +21,8 @@ export interface Transaction {
   accountReference: string;
   transactionDesc: string;
   status: TransactionStatus;
+  paymentMethod: PaymentMethod;
+  customerName?: string;
   resultCode?: number;
   resultDesc?: string;
   mpesaReceiptNumber?: string;
@@ -77,3 +81,32 @@ export interface DarajaCallbackPayload {
   };
 }
 
+export interface C2BPaymentPayload {
+  TransactionType: string;
+  TransID: string;
+  TransTime: string;
+  TransAmount: string | number;
+  BusinessShortCode: string;
+  BillRefNumber: string;
+  InvoiceNumber?: string;
+  OrgAccountBalance?: string;
+  ThirdPartyTransID?: string;
+  MSISDN: string;
+  FirstName?: string;
+  MiddleName?: string;
+  LastName?: string;
+}
+
+export interface C2BRegisterResponse {
+  OriginatorCoversationID?: string;
+  ResponseCode?: string;
+  ResponseDescription?: string;
+  errorMessage?: string;
+}
+
+export interface C2BSimulateRequest {
+  shortcode?: string;
+  amount: number;
+  phone: string;
+  accountReference: string;
+}

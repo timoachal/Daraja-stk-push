@@ -1,4 +1,4 @@
-import { Env, Transaction, TransactionStatus } from './types';
+import { Env, Transaction } from './types';
 
 // In-memory fallback cache (persists within worker lifecycle / local dev)
 const memoryStore = new Map<string, Transaction>();
@@ -16,6 +16,7 @@ function seedInitialTransactions() {
     accountReference: 'INV-1092',
     transactionDesc: 'Hosting Subscription',
     status: 'SUCCESS',
+    paymentMethod: 'STK_PUSH',
     resultCode: 0,
     resultDesc: 'The service request is processed successfully.',
     mpesaReceiptNumber: 'TI819JQK3X',
@@ -51,14 +52,46 @@ function seedInitialTransactions() {
     accountReference: 'ORDER-88',
     transactionDesc: 'Coffee & Snack',
     status: 'CANCELLED',
+    paymentMethod: 'STK_PUSH',
     resultCode: 1032,
     resultDesc: 'Request cancelled by user',
     createdAt: new Date(Date.now() - 3600000 * 5).toISOString(),
     updatedAt: new Date(Date.now() - 3600000 * 5 + 8000).toISOString(),
   };
 
+  const mock3: Transaction = {
+    id: 'TJK92KL881',
+    merchantRequestId: 'C2B_TJK92KL881',
+    checkoutRequestId: 'C2B_TJK92KL881',
+    amount: 3200,
+    phone: '254722123456',
+    customerName: 'Jane Wanjiku',
+    accountReference: 'INV-2045',
+    transactionDesc: 'Manual Paybill SIM Toolkit',
+    status: 'SUCCESS',
+    paymentMethod: 'C2B_PAYBILL',
+    resultCode: 0,
+    resultDesc: 'Pay Bill confirmed via C2B Confirmation',
+    mpesaReceiptNumber: 'TJK92KL881',
+    transactionDate: '20261107142010',
+    createdAt: new Date(Date.now() - 3600000 * 1).toISOString(),
+    updatedAt: new Date(Date.now() - 3600000 * 1).toISOString(),
+    rawCallback: {
+      TransactionType: 'Pay Bill',
+      TransID: 'TJK92KL881',
+      TransTime: '20261107142010',
+      TransAmount: '3200.00',
+      BusinessShortCode: '174379',
+      BillRefNumber: 'INV-2045',
+      MSISDN: '254722123456',
+      FirstName: 'Jane',
+      LastName: 'Wanjiku',
+    },
+  };
+
   memoryStore.set(mock1.id, mock1);
   memoryStore.set(mock2.id, mock2);
+  memoryStore.set(mock3.id, mock3);
 }
 
 seedInitialTransactions();
@@ -151,4 +184,3 @@ export async function updateTransactionStatus(
   await saveTransaction(env, updated);
   return updated;
 }
-

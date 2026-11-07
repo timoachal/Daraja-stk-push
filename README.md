@@ -81,6 +81,21 @@ Open your browser at `http://localhost:5173`.
 
 ---
 
+## 📱 Payment Methods Supported
+
+### 1. Lipa Na M-Pesa Online (STK Push / Express)
+* Triggered directly from the website.
+* Safaricom sends an instant pop-up prompt to the customer's phone asking for their M-Pesa PIN.
+* Webhook endpoint: `/api/mpesa/callback`
+
+### 2. Manual SIM Toolkit / Paybill (C2B)
+* Customer opens their phone SIM Toolkit / M-Pesa App / `*334#`.
+* Manually selects **Lipa na M-Pesa** &rarr; **Pay Bill** and enters your Shortcode and Account Reference.
+* Safaricom hits your validation endpoint (`/api/mpesa/c2b/validation`) and confirmation endpoint (`/api/mpesa/c2b/confirmation`) automatically.
+* Included in UI: 1-click copy buttons for Paybill & Account Reference, live webhook listener, and sandbox test simulator.
+
+---
+
 ## 🌐 Handling Webhook Callbacks (Local vs Production)
 
 When a customer enters their PIN on their phone, Safaricom sends an asynchronous HTTP POST request to your `CallBackURL`.

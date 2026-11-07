@@ -13,6 +13,8 @@ import {
   CreditCard,
   DollarSign,
   TrendingUp,
+  Smartphone,
+  Zap,
 } from 'lucide-react';
 
 interface DashboardProps {
@@ -36,22 +38,29 @@ export const Dashboard: React.FC<DashboardProps> = ({
 }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [methodFilter, setMethodFilter] = useState<string>('ALL');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
   // Filter transactions
   const filteredTransactions = useMemo(() => {
     return transactions.filter((tx) => {
       const matchesStatus = statusFilter === 'ALL' || tx.status === statusFilter;
+      const matchesMethod =
+        methodFilter === 'ALL' ||
+        (methodFilter === 'STK_PUSH' && (tx.paymentMethod === 'STK_PUSH' || !tx.paymentMethod)) ||
+        (methodFilter === 'C2B_PAYBILL' && tx.paymentMethod === 'C2B_PAYBILL');
+
       const term = searchTerm.toLowerCase();
       const matchesSearch =
         tx.phone.toLowerCase().includes(term) ||
+        (tx.customerName && tx.customerName.toLowerCase().includes(term)) ||
         (tx.mpesaReceiptNumber && tx.mpesaReceiptNumber.toLowerCase().includes(term)) ||
         tx.accountReference.toLowerCase().includes(term) ||
         tx.checkoutRequestId.toLowerCase().includes(term);
 
-      return matchesStatus && matchesSearch;
+      return matchesStatus && matchesMethod && matchesSearch;
     });
-  }, [transactions, statusFilter, searchTerm]);
+  }, [transactions, statusFilter, methodFilter, searchTerm]);
 
   // Metrics
   const metrics = useMemo(() => {
@@ -124,6 +133,21 @@ export const Dashboard: React.FC<DashboardProps> = ({
     }
   };
 
+  const renderMethodBadge = (method?: 'STK_PUSH' | 'C2B_PAYBILL') => {
+    if (method === 'C2B_PAYBILL') {
+      return (
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-purple-500/10 text-purple-300 border border-purple-500/20">
+          <Smartphone className="w-2.5 h-2.5" /> SIM Toolkit
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 text-blue-300 border border-blue-500/20">
+        <Zap className="w-2.5 h-2.5" /> STK Push
+      </span>
+    );
+  };
+
   return (
     <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-6">
       {/* Title & Top Action */}
@@ -131,7 +155,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
         <div>
           <h1 className="text-2xl font-bold text-white tracking-tight">Transactions Dashboard</h1>
           <p className="text-sm text-slate-400">
-            Real-time Daraja M-Pesa STK Push payments, callbacks & status tracking
+            Real-time tracking of STK Push prompts and manual SIM Toolkit Paybill payments
           </p>
         </div>
         <div className="flex items-center gap-3">
@@ -223,29 +247,49 @@ export const Dashboard: React.FC<DashboardProps> = ({
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Search by Phone (2547...), Receipt No, Reference..."
+            placeholder="Search by Phone (2547...), Name, Receipt No, Ref..."
             className="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-700 rounded-xl text-sm text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-all"
           />
         </div>
 
-        {/* Status Filter Pills */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
-          <span className="text-xs text-slate-400 flex items-center gap-1 mr-1">
-            <Filter className="w-3.5 h-3.5" /> Filter:
-          </span>
-          {['ALL', 'SUCCESS', 'PENDING', 'CANCELLED', 'FAILED'].map((st) => (
-            <button
-              key={st}
-              onClick={() => setStatusFilter(st)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
-                statusFilter === st
-                  ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
-                  : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
-              }`}
-            >
-              {st === 'ALL' ? 'All' : st === 'SUCCESS' ? 'Completed' : st.charAt(0) + st.slice(1).toLowerCase()}
-            </button>
-          ))}
+        {/* Method & Status Filters */}
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 md:pb-0">
+          {/* Method Filter */}
+          <div className="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+            {['ALL', 'STK_PUSH', 'C2B_PAYBILL'].map((m) => (
+              <button
+                key={m}
+                onClick={() => setMethodFilter(m)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  methodFilter === m
+                    ? 'bg-slate-800 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {m === 'ALL' ? 'All Channels' : m === 'STK_PUSH' ? 'STK Push' : 'SIM Toolkit'}
+              </button>
+            ))}
+          </div>
+
+          {/* Status Filter */}
+          <div className="flex items-center gap-1">
+            <span className="text-xs text-slate-400 flex items-center gap-1 mr-1">
+              <Filter className="w-3.5 h-3.5" />
+            </span>
+            {['ALL', 'SUCCESS', 'PENDING', 'CANCELLED'].map((st) => (
+              <button
+                key={st}
+                onClick={() => setStatusFilter(st)}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                  statusFilter === st
+                    ? 'bg-emerald-600 text-white shadow-sm shadow-emerald-600/30'
+                    : 'bg-slate-800 text-slate-400 hover:text-white hover:bg-slate-700'
+                }`}
+              >
+                {st === 'ALL' ? 'All Status' : st === 'SUCCESS' ? 'Completed' : st.charAt(0) + st.slice(1).toLowerCase()}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -256,7 +300,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <thead className="bg-slate-950 text-xs font-semibold uppercase text-slate-400 tracking-wider border-b border-slate-800">
               <tr>
                 <th className="px-6 py-4">Receipt / Status</th>
-                <th className="px-6 py-4">Phone Number</th>
+                <th className="px-6 py-4">Channel</th>
+                <th className="px-6 py-4">Phone / Payer</th>
                 <th className="px-6 py-4">Amount</th>
                 <th className="px-6 py-4">Account Ref</th>
                 <th className="px-6 py-4">Timestamp</th>
@@ -266,18 +311,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
             <tbody className="divide-y divide-slate-800/80">
               {filteredTransactions.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-12">
+                  <td colSpan={7} className="text-center py-12">
                     <div className="flex flex-col items-center justify-center text-slate-500">
                       <CreditCard className="w-12 h-12 mb-3 text-slate-600" />
                       <p className="text-base font-semibold text-slate-300">No Transactions Found</p>
                       <p className="text-xs text-slate-400 max-w-sm mt-1 mb-4">
-                        {searchTerm || statusFilter !== 'ALL'
-                          ? 'Try adjusting your search query or filter.'
-                          : 'Trigger your first Lipa Na M-Pesa STK Push payment to see transactions.'}
+                        {searchTerm || statusFilter !== 'ALL' || methodFilter !== 'ALL'
+                          ? 'Try adjusting your search query or filters.'
+                          : 'Trigger an STK Push or SIM Toolkit Paybill payment to see transactions.'}
                       </p>
                       <button
                         onClick={onMakePaymentClick}
-                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-all"
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold transition-all cursor-pointer"
                       >
                         Make First Payment
                       </button>
@@ -301,9 +346,17 @@ export const Dashboard: React.FC<DashboardProps> = ({
                       </div>
                     </td>
 
-                    {/* Phone */}
-                    <td className="px-6 py-4 whitespace-nowrap font-mono text-xs text-slate-200">
-                      {tx.phone}
+                    {/* Channel */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      {renderMethodBadge(tx.paymentMethod)}
+                    </td>
+
+                    {/* Phone & Customer Name */}
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div className="font-mono text-xs text-slate-200">{tx.phone}</div>
+                      {tx.customerName && (
+                        <div className="text-[11px] text-emerald-400 font-semibold">{tx.customerName}</div>
+                      )}
                     </td>
 
                     {/* Amount */}
@@ -370,7 +423,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
                             e.stopPropagation();
                             onSelectTransaction(tx);
                           }}
-                          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors"
+                          className="p-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs transition-colors cursor-pointer"
                           title="View Details"
                         >
                           <Eye className="w-4 h-4" />

@@ -1,4 +1,12 @@
-import { Env, DarajaAuthResponse, DarajaSTKPushResponse, DarajaSTKQueryResponse, STKPushRequest } from './types';
+import {
+  Env,
+  DarajaAuthResponse,
+  DarajaSTKPushResponse,
+  DarajaSTKQueryResponse,
+  STKPushRequest,
+  C2BRegisterResponse,
+  C2BSimulateRequest,
+} from './types';
 
 // In-memory token cache to avoid spamming Safaricom OAuth and getting 429 Rate Limited
 let cachedToken: { token: string; expiresAt: number } | null = null;
@@ -230,4 +238,81 @@ export async function querySTKPush(env: Env, checkoutRequestId: string): Promise
 
   const responseData = (await res.json()) as DarajaSTKQueryResponse;
   return responseData;
+}
+
+/**
+ * Register C2B Validation and Confirmation URLs with Safaricom Daraja
+ */
+export async function registerC2BUrls(env: Env, workerOrigin: string): Promise<C2BRegisterResponse> {
+  const token = await getDarajaToken(env);
+  const baseUrl = getBaseUrl(env);
+  const registerUrl = `${baseUrl}/mpesa/c2b/v1/registerurl`;
+
+  const shortcode = cleanEnv(env.MPESA_C2B_SHORTCODE) || cleanEnv(env.MPESA_SHORTCODE) || '600981';
+
+  let baseUrlWebhook = cleanEnv(env.MPESA_CALLBACK_URL);
+  if (baseUrlWebhook) {
+    baseUrlWebhook = baseUrlWebhook.replace(/\/api\/mpesa\/.*$/, '');
+  } else {
+    baseUrlWebhook = workerOrigin;
+  }
+
+  if (!baseUrlWebhook.startsWith('https://')) {
+    baseUrlWebhook = 'https://mpesa-webhook.trycloudflare.com';
+  }
+
+  const confirmationURL = `${baseUrlWebhook}/api/mpesa/c2b/confirmation`;
+  const validationURL = `${baseUrlWebhook}/api/mpesa/c2b/validation`;
+
+  const payload = {
+    ShortCode: shortcode,
+    ResponseType: 'Completed',
+    ConfirmationURL: confirmationURL,
+    ValidationURL: validationURL,
+  };
+
+  const res = await fetch(registerUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = (await res.json()) as C2BRegisterResponse;
+  return data;
+}
+
+/**
+ * Simulate Customer-to-Business (C2B) Paybill Payment in Daraja Sandbox
+ */
+export async function simulateC2B(env: Env, req: C2BSimulateRequest): Promise<any> {
+  const token = await getDarajaToken(env);
+  const baseUrl = getBaseUrl(env);
+  const simulateUrl = `${baseUrl}/mpesa/c2b/v1/simulate`;
+
+  const shortcode =
+    cleanEnv(req.shortcode) || cleanEnv(env.MPESA_C2B_SHORTCODE) || cleanEnv(env.MPESA_SHORTCODE) || '600981';
+  const formattedPhone = formatPhoneNumber(req.phone);
+
+  const payload = {
+    ShortCode: shortcode,
+    CommandID: 'CustomerPayBillOnline',
+    Amount: Math.round(req.amount),
+    Msisdn: formattedPhone,
+    BillRefNumber: (req.accountReference || 'INV-001').slice(0, 20),
+  };
+
+  const res = await fetch(simulateUrl, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json();
+  return data;
 }

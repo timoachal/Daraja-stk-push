@@ -97,7 +97,21 @@ export const TransactionModal: React.FC<TransactionModalProps> = ({
           {/* Detailed key-value pairs */}
           <div className="space-y-3 text-sm">
             <div className="flex justify-between items-center py-2 border-b border-slate-800">
-              <span className="text-slate-400">Checkout Request ID:</span>
+              <span className="text-slate-400">Payment Channel:</span>
+              <span className="font-semibold text-xs text-white">
+                {transaction.paymentMethod === 'C2B_PAYBILL' ? 'Manual Paybill (SIM Toolkit)' : 'Lipa Na M-Pesa (STK Push)'}
+              </span>
+            </div>
+
+            {transaction.customerName && (
+              <div className="flex justify-between items-center py-2 border-b border-slate-800">
+                <span className="text-slate-400">Payer Name:</span>
+                <span className="font-semibold text-xs text-emerald-400">{transaction.customerName}</span>
+              </div>
+            )}
+
+            <div className="flex justify-between items-center py-2 border-b border-slate-800">
+              <span className="text-slate-400">Transaction ID / Request:</span>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs text-slate-200">{transaction.checkoutRequestId}</span>
                 <button
