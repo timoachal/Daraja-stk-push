@@ -47,6 +47,37 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
     setTimeout(() => setCopiedField(null), 2000);
   };
 
+  // Live polling listener when on C2B tab to detect real incoming payments for this accountRef
+  React.useEffect(() => {
+    if (paymentMode !== 'c2b') return;
+
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch('/api/mpesa/transactions');
+        if (res.ok) {
+          const data = await res.json();
+          if (data.transactions && Array.isArray(data.transactions)) {
+            // Find if any recent C2B payment matches our accountRef
+            const match = data.transactions.find(
+              (t: Transaction) =>
+                t.paymentMethod === 'C2B_PAYBILL' &&
+                (t.accountReference.toLowerCase() === accountRef.toLowerCase() ||
+                  (c2bSuccessTx && t.id === c2bSuccessTx.id))
+            );
+            if (match && (!c2bSuccessTx || match.id !== c2bSuccessTx.id)) {
+              setC2bSuccessTx(match);
+              onPaymentSuccess(match);
+            }
+          }
+        }
+      } catch (e) {
+        // quiet polling error
+      }
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [paymentMode, accountRef, c2bSuccessTx, onPaymentSuccess]);
+
   const handlePhoneChange = (val: string) => {
     setPhone(val);
     setErrorMessage(null);
@@ -105,7 +136,7 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
     }
   };
 
-  const handleSimulateC2BPayment = async () => {
+  const handleSimulateC2BPayment = async (andViewDashboard = false) => {
     setSimulatingC2B(true);
     setErrorMessage(null);
     try {
@@ -128,6 +159,10 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
 
       setC2bSuccessTx(data.transaction);
       onPaymentSuccess(data.transaction);
+
+      if (andViewDashboard) {
+        onViewDashboard();
+      }
     } catch (err: any) {
       setErrorMessage(err.message || 'Failed to simulate manual Paybill payment');
     } finally {
@@ -495,34 +530,45 @@ export const PaymentForm: React.FC<PaymentFormProps> = ({
             )}
 
             {/* Test C2B Simulation Button */}
-            <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2">
+            <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-400">
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>Test SIM Toolkit Payment (Sandbox Helper)</span>
+                  <span>Sandbox SIM Toolkit Simulator</span>
                 </div>
+                <span className="text-[10px] text-slate-500 font-mono">Instant Test</span>
               </div>
-              <p className="text-[11px] text-slate-400">
-                Want to test how your system receives a customer's manual SIM Toolkit payment? Click below to simulate Safaricom posting a C2B payment:
+              <p className="text-[11px] text-slate-400 leading-relaxed">
+                In Daraja Sandbox, test Paybill <code className="text-emerald-300 font-mono font-bold">{shortcode}</code> is on the developer testnet. Test how Safaricom posts the payment directly into your dashboard:
               </p>
-              <button
-                type="button"
-                disabled={simulatingC2B}
-                onClick={handleSimulateC2BPayment}
-                className="w-full py-2.5 px-4 bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                {simulatingC2B ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Processing C2B Payment...</span>
-                  </>
-                ) : (
-                  <>
-                    <Smartphone className="w-4 h-4 text-emerald-400" />
-                    <span>Simulate Customer Paybill Payment ({accountRef})</span>
-                  </>
-                )}
-              </button>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <button
+                  type="button"
+                  disabled={simulatingC2B}
+                  onClick={() => handleSimulateC2BPayment(true)}
+                  className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold transition-all shadow-md shadow-emerald-600/30 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                >
+                  {simulatingC2B ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      <span>Processing...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Smartphone className="w-4 h-4" />
+                      <span>Simulate & View on Dashboard &rarr;</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  disabled={simulatingC2B}
+                  onClick={() => handleSimulateC2BPayment(false)}
+                  className="py-2.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <span>Simulate Here</span>
+                </button>
+              </div>
             </div>
           </div>
         )}
