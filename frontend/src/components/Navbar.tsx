@@ -16,7 +16,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab, config 
           {/* Logo & Branding */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-green-500 flex items-center justify-center shadow-lg shadow-green-500/20 text-white font-extrabold text-lg">
-              M
+              Make Instant Payments
             </div>
             <div>
               <div className="flex items-center gap-2">
